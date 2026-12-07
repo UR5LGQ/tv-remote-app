@@ -229,6 +229,15 @@ let lastSearchResults = [];
 var isSeeking = false;
 var totalDuration = 0;
 
+function openUrlInChrome(url) {
+    if (!url) return;
+    if (window.AndroidBrowser && typeof window.AndroidBrowser.openInChrome === 'function') {
+        window.AndroidBrowser.openInChrome(url);
+        return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 function handlePhoneProgressState(state) {
     var container = document.getElementById('phone-progress-container');
     var bar = document.getElementById('phone-progress-bar');
@@ -305,15 +314,7 @@ function openSettings() {
         url = 'http://144.24.171.168:8000/';
     }
 
-    var isAndroid = /Android/i.test(navigator.userAgent);
-    if (isAndroid) {
-        var scheme = url.startsWith('https://') ? 'https' : 'http';
-        var cleanUrl = url.replace(/^https?:\/\//, '');
-        var intentUrl = 'intent://' + cleanUrl + '#Intent;scheme=' + scheme + ';package=com.android.chrome;end';
-        window.location.href = intentUrl;
-    } else {
-        window.open(url, '_blank');
-    }
+    openUrlInChrome(url);
 }
 
 async function checkOAuthStatus() {
@@ -349,6 +350,12 @@ async function startOAuthFlow() {
             document.getElementById('auth-code').textContent = data.user_code;
             const linkEl = document.getElementById('auth-link');
             linkEl.href = data.verification_url;
+            linkEl.onclick = function(ev) {
+                if (window.AndroidBrowser && typeof window.AndroidBrowser.openInChrome === 'function') {
+                    ev.preventDefault();
+                    window.AndroidBrowser.openInChrome(data.verification_url);
+                }
+            };
             
             if (!authPollInterval) {
                 authPollInterval = setInterval(checkOAuthStatus, 3000);
@@ -408,7 +415,7 @@ async function loadKinogoPlaylist(forceRetry = false) {
     }
 
     try {
-        const res = await fetch(kinogoPlaylistUrl + '?t=' + Date.now());
+        const res = await fetch(kinogoPlaylistUrl + '?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) {
             throw new Error('HTTP ' + res.status);
         }
@@ -560,7 +567,7 @@ async function loadIptvPlaylist() {
     }
 
     try {
-        const res = await fetch(playlistUrl);
+        const res = await fetch(playlistUrl, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const text = await res.text();
         parseM3U(text);
