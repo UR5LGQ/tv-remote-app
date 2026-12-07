@@ -1313,18 +1313,44 @@ function toggleLoadMoreButton(type, hasMore) {
     }
 }
 
-function applySharedUrl(sharedUrl) {
+function extractFirstUrl(rawText) {
+    if (!rawText) return "";
+    var match = String(rawText).match(/https?:\/\/[^\s"'<>]+/i);
+    return match ? match[0].trim() : String(rawText).trim();
+}
+
+function applySharedUrl(sharedUrl, attempt) {
     if (!sharedUrl) return;
-    switchPortalMode('youtube');
-    setTimeout(() => {
+    var cleanValue = extractFirstUrl(sharedUrl);
+    if (!cleanValue) return;
+    var tries = attempt || 0;
+
+    function runWhenReady() {
         var queryInput = document.getElementById('query');
-        if (queryInput) {
-            queryInput.value = sharedUrl.trim();
-            if (typeof doSearch === 'function') {
+        if (!queryInput || typeof doSearch !== 'function') {
+            if (tries < 25) {
+                setTimeout(function() {
+                    applySharedUrl(cleanValue, tries + 1);
+                }, 200);
+            }
+            return;
+        }
+
+        switchPortalMode('youtube');
+        setTimeout(function() {
+            var inputEl = document.getElementById('query');
+            if (inputEl) {
+                inputEl.value = cleanValue;
                 doSearch();
             }
-        }
-    }, 300);
+        }, 150);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', runWhenReady, { once: true });
+    } else {
+        runWhenReady();
+    }
 }
 
 setInterval(checkFullStatus, 2000);
