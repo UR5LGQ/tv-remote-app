@@ -1,6 +1,5 @@
 import glob
 
-# 1. Обновляем AndroidManifest.xml: разрешаем HTTP-трафик и перехват "Поделиться"
 manifest_path = "android/app/src/main/AndroidManifest.xml"
 with open(manifest_path, "r", encoding="utf-8") as f:
     content = f.read()
@@ -21,14 +20,15 @@ if "action.SEND" not in content:
 with open(manifest_path, "w", encoding="utf-8") as f:
     f.write(content)
 
-# 2. Обновляем MainActivity.java без замены стандартного WebViewClient Capacitor
 files = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)
 if files:
     with open(files[0], "w", encoding="utf-8") as f:
         f.write("""package com.tvremote.app;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
@@ -36,6 +36,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (bridge != null && bridge.getWebView() != null) {
+            bridge.getWebView().addJavascriptInterface(new ExternalBrowserBridge(), "AndroidBrowser");
+        }
         handleIntent(getIntent());
     }
 
@@ -56,6 +59,28 @@ public class MainActivity extends BridgeActivity {
                 final String js = "if (typeof applySharedUrl === 'function') { applySharedUrl(" + JSONObject.quote(sharedText) + "); }";
                 bridge.getWebView().postDelayed(() -> bridge.getWebView().evaluateJavascript(js, null), 500);
             }
+        }
+    }
+
+    public class ExternalBrowserBridge {
+        @JavascriptInterface
+        public void openInChrome(String url) {
+            if (url == null || url.trim().isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent chromeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()));
+                    chromeIntent.setPackage("com.android.chrome");
+                    chromeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(chromeIntent);
+                } catch (Exception e) {
+                    try {
+                        Intent fallbackIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()));
+                        fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(fallbackIntent);
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
         }
     }
 }
