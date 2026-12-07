@@ -218,7 +218,7 @@ var iptvChannels = [];
 var currentChannelIndex = 0;
 var isIptvPaused = false;
 var isYoutubePaused = false;
-var playlistUrl = 'https://ur5lgq-iptv-transcoder.hf.space/playlist.m3u';
+var playlistUrl = 'http://144.24.171.168:8000/playlist.m3u';
 var isInitialCheckDone = false;
 var isLoadingPlaylist = false;
 
@@ -309,14 +309,33 @@ function handlePhoneProgressState(state) {
 
 function openSettings() {
     var url = '';
+    
+    // Выбираем нужную ссылку в зависимости от текущего режима
     if (activeMode === 'youtube') {
-        url = 'https://m.youtube.com/#searching';
+        url = 'https://m.youtube.com/';
     } else if (activeMode === 'kinogo') {
         url = 'https://u.kinogo.org/';
     } else {
-        url = 'https://ur5lgq-iptv-transcoder.hf.space/';
+        url = 'http://144.24.171.168:8000/';
     }
-    window.open(url, '_blank');
+
+    // Проверяем, мобильное ли это устройство Android
+    var isAndroid = /Android/i.test(navigator.userAgent);
+    
+    if (isAndroid) {
+        // Определяем протокол (http или https) из исходной ссылки
+        var scheme = url.startsWith('https://') ? 'https' : 'http';
+        
+        // Убираем протокол из самой ссылки
+        var cleanUrl = url.replace(/^https?:\/\//, '');
+        
+        // Подставляем правильный scheme в Intent
+        var intentUrl = 'intent://' + cleanUrl + '#Intent;scheme=' + scheme + ';package=com.android.chrome;end';
+        window.location.href = intentUrl;
+    } else {
+        // Для iOS и ПК оставляем обычное открытие в новой вкладке
+        window.open(url, '_blank');
+    }
 }
 
 async function checkOAuthStatus() {
