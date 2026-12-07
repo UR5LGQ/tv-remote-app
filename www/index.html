@@ -78,14 +78,12 @@
     <a href="#" onclick="openSettings(); return false;" class="settings-gear" title="Настройки">⚙️</a>
 </div>
 
-<!-- Переключатель режима -->
 <div class="mode-switch">
     <button id="btn-yt" class="mode-btn active" onclick="switchPortalMode('youtube')">YouTube</button>
     <button id="btn-iptv" class="mode-btn" onclick="switchPortalMode('iptv')">IPTV Portal</button>
     <button id="btn-kinogo" class="mode-btn" onclick="switchPortalMode('kinogo')">Kinogo</button>
 </div>
 
-<!-- Блок авторизации OAuth -->
 <div id="auth-screen" style="display: none; text-align: center; background: #222; padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #ff9800;">
     <h3 style="margin-top: 0; color: #ff9800;">🔐 Требуется авторизация в YouTube</h3>
     <p style="font-size: 16px; color: #ccc;">Перейдите по ссылке и введите код ниже:</p>
@@ -94,7 +92,6 @@
     <p style="font-size: 14px; color: #aaa; margin-bottom: 0;">После ввода кода в Google эта страница обновится автоматически.</p>
 </div>
 
-<!-- ПОИСК YOUTUBE -->
 <div id="search-screen">
     <div class="search-box">
         <input type="text" id="query" placeholder="Что хотите посмотреть?">
@@ -105,7 +102,6 @@
     <div id="results-container"></div>
 </div>
 
-<!-- ПУЛЬТ YOUTUBE -->
 <div id="remote-screen">
     <h2 style="font-size: 24px; color: #4CAF50; margin-bottom: 25px;">📺 ИДЕТ ПРОСМОТР YOUTUBE</h2>
     <div id="yt-current-title" style="font-size: 16px; color: #fff; margin-bottom: 15px; font-weight: bold; background: #222; padding: 10px; border-radius: 8px;">Название не определено</div>
@@ -137,14 +133,12 @@
     <button class="btn stop" onclick="send('stop')">⏹ НАЗАД К ПОИСКУ</button>
 </div>
 
-<!-- СПИСОК IPTV КАНАЛОВ -->
 <div id="iptv-list-screen">
     <h2 style="font-size: 22px; color: #ffaa00; margin-bottom: 15px;">📺 ВЫБОР IPTV КАНАЛА</h2>
     <div id="iptv-loading" style="font-size: 18px; color: #aaa; margin: 20px 0;">Загрузка списка каналов...</div>
     <div id="iptv-list-container"></div>
 </div>
 
-<!-- ПУЛЬТ IPTV -->
 <div id="iptv-remote-screen">
     <h2 style="font-size: 22px; color: #ffaa00; margin-bottom: 15px;">📺 РЕЖИМ: IPTV</h2>
     <div id="iptv-current-title" style="font-size: 16px; color: #fff; margin-bottom: 15px; font-weight: bold; background: #222; padding: 10px; border-radius: 8px;">Канал не выбран</div>
@@ -165,14 +159,12 @@
     <button class="btn stop" onclick="send('stop')">⏹ СТОП</button>
 </div>
 
-<!-- СПИСОК KINOGO -->
 <div id="kinogo-list-screen" style="display: none; text-align: center;">
     <h2 style="font-size: 22px; color: #e50914; margin-bottom: 15px;">🎬 КАТАЛОГ KINOGO</h2>
     <div id="kinogo-loading" style="font-size: 18px; color: #aaa; margin: 20px 0;">Загрузка плейлиста Kinogo...</div>
     <div id="kinogo-list-container"></div>
 </div>
 
-<!-- ПУЛЬТ KINOGO -->
 <div id="kinogo-remote-screen" style="display: none; text-align: center;">
     <h2 style="font-size: 22px; color: #e50914; margin-bottom: 15px;">🎬 РЕЖИМ: KINOGO</h2>
     <div id="kinogo-current-title" style="font-size: 16px; color: #fff; margin-bottom: 15px; font-weight: bold; background: #222; padding: 10px; border-radius: 8px;">Фильм не выбран</div>
@@ -204,7 +196,6 @@
 </div>
 
 <script>
-// Адрес вашего сервера
 var ADRESSE_SEVER = 'http://138.3.253.85:8080';
 
 var activeMode = 'youtube';
@@ -225,17 +216,18 @@ var kinogoPlaylistUrl = ADRESSE_SEVER + '/kinogo.m3u8';
 var isLoadingKinogo = false;
 var kinogoLoadFailed = false;
 
-// Переменные для локального отсчета прогресс-бара на пульте
 var phoneProgressTimer = null;
 var phoneSeconds = 0;
 var lastDownloadState = "idle";
 
-// Переменные поиска YouTube / Плейлистов
 let currentQuery = '';
 let currentNextPageToken = '';
 let currentPlaylistId = '';
 let currentPlaylistNextPageToken = '';
 let lastSearchResults = [];
+
+var isSeeking = false;
+var totalDuration = 0;
 
 function handlePhoneProgressState(state) {
     var container = document.getElementById('phone-progress-container');
@@ -313,8 +305,15 @@ function openSettings() {
         url = 'http://144.24.171.168:8000/';
     }
 
-    // В APK нативный BridgeWebViewClient перехватит http/https и откроет системный браузер
-    window.open(url, '_blank');
+    var isAndroid = /Android/i.test(navigator.userAgent);
+    if (isAndroid) {
+        var scheme = url.startsWith('https://') ? 'https' : 'http';
+        var cleanUrl = url.replace(/^https?:\/\//, '');
+        var intentUrl = 'intent://' + cleanUrl + '#Intent;scheme=' + scheme + ';package=com.android.chrome;end';
+        window.location.href = intentUrl;
+    } else {
+        window.open(url, '_blank');
+    }
 }
 
 async function checkOAuthStatus() {
@@ -430,8 +429,7 @@ async function loadKinogoPlaylist(forceRetry = false) {
 }
 
 function parseKinogoM3U(text) {
-    var lines = text.split("
-");
+    var lines = text.split("\n");
     var parsed = [];
     var name = "";
 
@@ -574,8 +572,7 @@ async function loadIptvPlaylist() {
 }
 
 function parseM3U(text) {
-    var lines = text.split("
-");
+    var lines = text.split("\n");
     var parsed = [];
     var name = "";
 
@@ -909,9 +906,6 @@ async function checkFullStatus() {
     }
 }
 
-var isSeeking = false;
-var totalDuration = 0;
-
 function updateKinogoProgressBarUI(curSec, durSec) {
     const curEl = document.getElementById('kinogo-current-time');
     const barEl = document.getElementById('kinogo-progress-bar');
@@ -1034,7 +1028,6 @@ function updateProgressBarUI(curSec, durSec) {
     }
 }
 
-// Универсальная функция извлечения YouTube ID из любых ссылок
 function extractYouTubeId(urlOrText) {
     var text = (urlOrText || "").trim();
     var regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|live\/)([^#&?]*).*/;
@@ -1049,7 +1042,6 @@ function extractYouTubeId(urlOrText) {
     return null;
 }
 
-// Функции логики поиска и работы с результатами
 async function doSearch(isLoadMore = false) {
     const qInput = document.getElementById('query');
     const q = qInput ? qInput.value.trim() : '';
@@ -1328,11 +1320,9 @@ function applySharedUrl(sharedUrl) {
     }, 300);
 }
 
-// Запуск таймера проверки состояния
 setInterval(checkFullStatus, 2000);
 window.onload = checkFullStatus;
 
-// Обработка входящей ссылки из меню «Поделиться»
 window.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(window.location.search);
     const sharedUrl = params.get('url') || params.get('text');
